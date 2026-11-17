@@ -42,6 +42,7 @@ DZ_LANG = {
     'rust': ('Rust', 'text/x-rustsrc'), 'sql': ('SQL', 'text/x-sql'), 'xml': ('XML', 'application/xml'),
     'html': ('HTML', 'text/html'), 'toml': ('TOML', 'text/x-toml'), 'diff': ('Diff', 'text/x-diff'),
     'protobuf': ('ProtoBuf', 'text/x-protobuf'), 'proto': ('ProtoBuf', 'text/x-protobuf'),
+    'swift': ('Swift', 'text/x-swift'),
     'text': ('Plain Text', 'text/plain'), 'txt': ('Plain Text', 'text/plain'), 'plaintext': ('Plain Text', 'text/plain'),
     '': ('Plain Text', 'text/plain'),
 }
@@ -56,7 +57,7 @@ MEDIUM_LANG = {
     'python': 'python', 'py': 'python', 'java': 'java', 'kotlin': 'kotlin', 'csharp': 'csharp', 'xml': 'xml',
     'html': 'xml', 'sql': 'sql', 'toml': 'ini', 'ini': 'ini', 'markdown': 'markdown', 'md': 'markdown',
     'makefile': 'makefile', 'diff': 'diff', 'graphql': 'graphql', 'protobuf': 'protobuf', 'proto': 'protobuf',
-    'rust': 'rust', 'ruby': 'ruby', 'php': 'php', 'css': 'css', 'powershell': 'powershell',
+    'rust': 'rust', 'ruby': 'ruby', 'php': 'php', 'css': 'css', 'powershell': 'powershell', 'swift': 'swift',
     'text': None, 'txt': None, 'plaintext': None, 'mermaid': None, '': None,
 }
 # Medium topics are free text (up to 5 per story). dev.to-style tag -> the topic name people follow on Medium.
