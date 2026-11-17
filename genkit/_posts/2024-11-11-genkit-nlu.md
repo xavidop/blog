@@ -186,17 +186,17 @@ This `nlu.prompt` file defines a prompt for a Natural Language Understanding (NL
 
 4. **Prompt Text**:
    ```yaml
-  ---
-  model: github/gpt-4o
-  input:
-    schema:
-      intents: string
-      entities: string
-      user_input: string
-  output:
-    format: json
-    schema: nluOutput
-  ---
+   ---
+   model: github/gpt-4o
+   input:
+     schema:
+       intents: string
+       entities: string
+       user_input: string
+   output:
+     format: json
+     schema: nluOutput
+   ---
    You are a NLU that detects intents and extract entities from a given text.
 
    you have these intents and utterances:

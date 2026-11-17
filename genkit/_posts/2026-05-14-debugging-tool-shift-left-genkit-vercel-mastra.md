@@ -125,7 +125,7 @@ What you actually get inside:
 
 What stands out here is that **observability comes for free**. You do not wrap your model and you do not add a middleware just to see traces. Anything defined with the Genkit primitives is automatically introspected and traced, which makes the "let me see what's happening" cost essentially zero.
 
-If you also use the [middleware system](/genkit/2026-05-13-genkit-middleware-v2/), every middleware also shows up in the trace, which makes debugging things like retries and fallbacks a lot easier.
+If you also use the [middleware system](/genkit/2026-05-13-genkit-middleware/), every middleware also shows up in the trace, which makes debugging things like retries and fallbacks a lot easier.
 
 ## Vercel AI SDK DevTools
 
@@ -248,4 +248,4 @@ Further reading:
 - [Vercel AI SDK DevTools](https://ai-sdk.dev/docs/ai-sdk-core/devtools)
 - [Mastra Studio overview](https://mastra.ai/docs/studio/overview)
 - [Top JS/TS Gen AI Frameworks for 2026](/genkit/2026-04-16-top-jsts-genai-frameworks-2026/)
-- [Genkit Middleware deep dive](/genkit/2026-05-13-genkit-middleware-v2/)
+- [Genkit Middleware deep dive](/genkit/2026-05-13-genkit-middleware/)
