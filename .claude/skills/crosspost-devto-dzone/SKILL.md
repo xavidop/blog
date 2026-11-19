@@ -113,8 +113,8 @@ reads `MODERATION`.
 ### 6. Medium
 
 Follow `references/medium.md`: status → build the first post as a draft and show the user a screenshot → build
-every story as a verified draft (§3) → publish. Medium rate-limits publishing (5 stories, then `RateLimited` for
-well over an hour), so for more than a handful of posts build all the drafts first and publish with §4 over
+every story as a verified draft (§3) → publish. Medium rate-limits publishing (5 stories per rolling 24 hours, then
+`RateLimited`), so for more than a handful of posts build all the drafts first and publish with §4 over
 several sittings; tell the user how many went live and how many wait. Each published story notifies the
 followers, so for a large backlog ask the user about the pace before the first publish.
 

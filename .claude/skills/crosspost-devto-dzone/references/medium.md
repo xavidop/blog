@@ -51,10 +51,15 @@ Three behaviours that cost a lot to find:
   editor you just left. The only proof is to **load the story again and compare it with the payload**, which
   the build snippet does. A "Leave site?" dialog means pieces are still unsent; it also makes the browser tool
   stop the snippet.
-- **Publishing is rate limited.** `setPostPublished` returned `RateLimited` after 5 stories on 2026-11-17 and
-  still did 80 minutes later (a rolling window, probably 24 hours). "Schedule for later"
+- **Publishing is rate limited: 5 stories per rolling 24 hours.** `setPostPublished` returned `RateLimited`
+  after 5 stories on 2026-11-17, still did 22 hours later, and accepted exactly 5 more on 2026-11-18 once 24
+  hours had passed since the first batch. "Schedule for later"
   (`updatePostPublishSchedule`) hits the same limit. Build every draft first, then publish in several sittings
   with section 4. Republishing a story that is already live is not limited.
+- **Image fetches fail now and then.** A pasted `<img>` is fetched by Medium's servers and sometimes that
+  fails for an image that is fine ("Something went wrong uploading the image"). The build snippet then uploads
+  the blog's images itself from the repo. A failed fetch leaves no figure behind, which is one more reason the
+  stored copy is compared image by image.
 - **New stories are throttled too.** After about three new drafts in a few minutes the editor stays on
   `/new-story` and never creates the story. Nothing is lost; the build snippet waits two minutes and pastes again.
 
@@ -121,7 +126,9 @@ fix the cause and run the batch again.
 
 ```js
 async (page) => {
-  const DATA = '<REPO>/.playwright-mcp/crosspost/';
+  const REPO = '<REPO>/';
+  const DATA = REPO + '.playwright-mcp/crosspost/';
+  const SITE = 'https://xavidop.me/';
   const NAMES = null;        // null = every post in the manifest, in order; or a list of post names
   const PUBLISH = false;     // true = publish each new story once the stored copy is verified
   const REBUILD_LIVE = [];   // names of live stories to paste again and republish (section 6)
@@ -138,6 +145,14 @@ code{font:13px/1.4 Menlo,Monaco,Consolas,monospace;background:#f0f0f0;padding:1p
   const quiet = () => page.evaluate(() => { window.onbeforeunload = null; window.addEventListener('beforeunload', e => e.stopImmediatePropagation(), true); });
   const editor = async url => { await quiet(); await page.goto(url, { waitUntil: 'domcontentloaded' }); await page.locator('.postArticle-content .graf').first().waitFor({ timeout: 30000 }); await page.waitForTimeout(2500); };
   const serve = () => page.route('https://medium.com/__xp/**', r => r.fulfill({ path: DATA + r.request().url().split('/__xp/')[1] }));
+  // Upload bytes to Medium from the editor page (it holds the XSRF token); returns the CDN URL.
+  const upload = b64 => page.evaluate(async b64 => {
+    const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const type = u8[0] === 0xFF && u8[1] === 0xD8 ? 'image/jpeg' : u8[0] === 0x89 ? 'image/png' : u8[0] === 0x47 ? 'image/gif' : 'image/webp';
+    const fd = new FormData(); fd.append('uploadedFile', new Blob([u8], { type }), 'image.' + type.split('/')[1]);
+    const r = await fetch('/_/upload', { method: 'POST', credentials: 'include', headers: { 'X-XSRF-Token': window.GLOBALS.xsrfToken, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, body: fd });
+    return 'https://cdn-images-1.medium.com/max/1600/' + JSON.parse((await r.text()).replace(/^[^{]*/, '')).payload.value.fileId;
+  }, b64);
   const check = html => page.evaluate(src => {
     const d = document.createElement('div'); d.innerHTML = src;
     const r = document.querySelector('.postArticle-content');
@@ -176,11 +191,11 @@ code{font:13px/1.4 Menlo,Monaco,Consolas,monospace;background:#f0f0f0;padding:1p
     await page.unroute('https://medium.com/__xp/**');
     const known = stories.find(s => norm(s.canonicalUrl) === norm(p.canonical)) || stories.find(s => !s.canonicalUrl && s.title === p.title);
     if (known && known.live && !REBUILD_LIVE.includes(NAME)) { await note(NAME + ' ' + known.id + ' already live, skipped'); continue; }
-    let html = p.medium_html, id = known && known.id, st = { ok: false, sum: 'not pasted' }, tries = 0;
-    while (!st.ok && tries++ < 3) {
+    let html = p.medium_html, id = known && known.id, st = { ok: false, sum: 'not pasted' }, tries = 0, ownImages = false, how = '';
+    while (!st.ok && tries++ < 4) {
       await editor(id ? 'https://medium.com/p/' + id + '/edit' : 'https://medium.com/new-story');
-      // Tables -> images: render each at 2x in a scratch tab, upload the PNG from the editor page (it holds the
-      // XSRF token) and point the <img> at Medium's CDN, which the paste handler can fetch.
+      // Tables -> images: render each at 2x in a scratch tab, upload the PNG and point the <img> at Medium's
+      // CDN, which the paste handler can fetch.
       const tables = html.match(/<table data-xp-table="\d+">[\s\S]*?<\/table>/g) || [];
       if (tables.length) {
         const tp = await page.context().newPage();
@@ -191,17 +206,21 @@ code{font:13px/1.4 Menlo,Monaco,Consolas,monospace;background:#f0f0f0;padding:1p
           for (const t of tables) {
             await tp.setContent('<style>' + CSS + '</style><div id="t">' + t + '</div>', { waitUntil: 'load' });
             await tp.locator('#t').waitFor({ timeout: 10000 });
-            const b64 = (await tp.locator('#t').screenshot({ scale: 'device' })).toString('base64');
-            const fid = await page.evaluate(async b64 => {
-              const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-              const fd = new FormData(); fd.append('uploadedFile', new Blob([u8], { type: 'image/png' }), 'table.png');
-              const r = await fetch('/_/upload', { method: 'POST', credentials: 'include', headers: { 'X-XSRF-Token': window.GLOBALS.xsrfToken, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, body: fd });
-              return JSON.parse((await r.text()).replace(/^[^{]*/, '')).payload.value.fileId;
-            }, b64);
-            html = html.replace(t, '<p><img src="https://cdn-images-1.medium.com/max/1600/' + fid + '" alt="Table"></p>');
+            html = html.replace(t, '<p><img src="' + await upload((await tp.locator('#t').screenshot({ scale: 'device' })).toString('base64')) + '" alt="Table"></p>');
           }
         } finally { await tp.close(); }
         await page.bringToFront();
+      }
+      // Fallback after "Something went wrong uploading the image": Medium's servers could not fetch a blog
+      // image, so upload the blog's images from the repo instead.
+      if (ownImages) {
+        await page.route('https://medium.com/__repo/**', r => r.fulfill({ path: REPO + decodeURIComponent(r.request().url().split('/__repo/')[1]) }));
+        for (const src of [...new Set((html.match(/<img src="[^"]+"/g) || []).map(m => m.slice(10, -1)).filter(u => u.startsWith(SITE)))]) {
+          const b64 = await page.evaluate(async path => { const u8 = new Uint8Array(await (await fetch('/__repo/' + path)).arrayBuffer()); let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); }, src.slice(SITE.length));
+          html = html.split(src).join(await upload(b64));
+        }
+        await page.unroute('https://medium.com/__repo/**');
+        how = ' (blog images uploaded from the repo)';
       }
       // Paste, then wait until the editor has stopped sending the story: no /deltas or upload request for 15 s.
       let pending = 0, last = Date.now();
@@ -223,12 +242,13 @@ code{font:13px/1.4 Menlo,Monaco,Consolas,monospace;background:#f0f0f0;padding:1p
         if (id && pending <= 0 && Date.now() - last > 15000 && Date.now() - t0 > 20000) break;
       }
       page.off('request', onReq); page.off('requestfinished', onEnd); page.off('requestfailed', onEnd);
+      if (alert && /uploading the image/.test(alert) && !ownImages) { ownImages = true; st = { ok: false, sum: 'image upload refused' }; await page.locator('.overlay button', { hasText: 'OK' }).click().catch(() => {}); await page.waitForTimeout(8000); continue; }
       if (alert) { st = { ok: false, sum: 'ALERT ' + alert }; break; }
       if (!id) { st = { ok: false, sum: 'Medium did not create the story' }; await page.waitForTimeout(120000); continue; }
       // The proof is what Medium stored: load the story again and compare it with the payload.
       await editor('https://medium.com/p/' + id + '/edit');
       st = await check(html);
-      st.sum += ' saved in ' + Math.round((Date.now() - t0) / 1000) + 's';
+      st.sum += ' saved in ' + Math.round((Date.now() - t0) / 1000) + 's' + how;
     }
     let res = (st.ok ? 'OK ' : 'FAILED ') + st.sum;
     if (st.ok && await page.locator('button[data-action="republish"]').count()) {
@@ -361,10 +381,11 @@ clicks "Save and publish". The URL, claps and responses stay.
 |---|---|---|
 | Story is cut short, cover or code blocks missing, text starts mid-article | The page was left while the editor was still sending `/deltas` | Rebuild it with section 3; never judge a story by the editor it was pasted into |
 | `Medium did not create the story` | New-story throttle (about three in a few minutes) | The snippet waits 2 minutes and retries; if it gives up, run the batch again |
-| `draft ready, not published (RateLimited)` | Publish limit (5 stories on 2026-11-17, window longer than 80 minutes) | Keep building drafts; publish later with section 4 |
+| `draft ready, not published (RateLimited)` | Publish limit: 5 stories per rolling 24 hours | Keep building drafts; publish 5 a day with section 4, 24 hours after the previous batch |
 | `bad N` in the check | A code block differs: usually a first line that lost its indentation | `crosspost.py` removes shared indentation; a block whose first line is indented deeper than the rest gets a build warning |
 | `prose N-1/N`, the missing one is a quote | A blockquote with several paragraphs | The build writes one `<blockquote>` per paragraph |
-| "Something went wrong uploading the image" | An `<img>` Medium's servers cannot fetch (local file, `data:` URI, unpublished blog post) | Push the blog first; tables go through `/_/upload` |
+| "Something went wrong uploading the image" | Medium's servers could not fetch an `<img>`. It also happens now and then with images that are fine (two mamori covers on 2026-11-17 and 19) | The section 3 snippet pastes again with the blog's images uploaded from the repo through `/_/upload`. A `data:` URI or an image missing from the repo still fails |
+| A live story has no cover, the first image is a table | The cover fetch failed on a build made before the reload check existed | Rebuild it with section 6 |
 | `Cannot read properties of undefined (reading 'xsrfToken')` | Upload attempted from a page that is not the editor | Upload from `/new-story` or `/p/<id>/edit` |
 | Snippet ends early with "Modal state" | A "Leave site?" dialog: the editor had unsent changes | Wait for the save to go quiet before navigating (section 3 does) |
 | Table screenshot times out on `#t` | Scratch tab not ready | `goto('about:blank')` before `setContent`, as in the snippet |
