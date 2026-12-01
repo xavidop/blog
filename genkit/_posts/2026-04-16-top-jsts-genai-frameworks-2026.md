@@ -179,7 +179,7 @@ const { text: claudeResponse } = await ai.generate({
 });
 
 const { text: gptResponse } = await ai.generate({
-  model: openAI.model('gpt-4o'),
+  model: openAI.model('gpt-6-luna'),
   prompt: 'Explain transformer attention in one paragraph.',
 });
 ```
@@ -223,7 +223,7 @@ export async function POST(req: Request) {
   const { messages } = await req.json();
 
   const result = await streamText({
-    model: openai('gpt-4o'),
+    model: openai('gpt-6-luna'),
     messages,
   });
 
@@ -263,7 +263,7 @@ import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
 
 const { object } = await generateObject({
-  model: openai('gpt-4o'),
+  model: openai('gpt-6-luna'),
   schema: z.object({
     recipe: z.object({
       name: z.string(),
@@ -316,7 +316,7 @@ import { openai } from '@mastra/openai';
 
 const researchAgent = new Agent({
   name: 'researcher',
-  model: openai('gpt-4o'),
+  model: openai('gpt-6-luna'),
   instructions: `You are a research assistant. 
     Find relevant information, synthesize key points, 
     and present clear, well-structured summaries.`,
@@ -406,7 +406,7 @@ function getWeather(city: string): string {
   return `It's always sunny in ${city}!`;
 }
 
-const model = new ChatOpenAI({ model: 'gpt-4o', temperature: 0 });
+const model = new ChatOpenAI({ model: 'gpt-6-luna', temperature: 0 });
 
 const agent = createAgent({
   model,

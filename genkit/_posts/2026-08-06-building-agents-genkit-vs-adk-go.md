@@ -41,7 +41,7 @@ lang: en
 
 In my [previous comparison of Genkit Go and ADK Go 2.0](/genkit/2026-08-05-genkit-go-vs-adk-go/) I covered the everyday tasks. This article is about the agent layer, and instead of comparing features one by one, I did what you would actually do at work: **I built something complex in one framework and then tried to build the same thing in the other.**
 
-Same rules as always: every program here compiled and ran. **Genkit Go v1.11.0** and **ADK Go v2.1.0**, `gemini-3-flash-preview` plus `gpt-5-mini`, 2026-08-05. Where I cite internals, they come from the released module sources.
+Same rules as always: every program here compiled and ran. **Genkit Go v1.11.0** and **ADK Go v2.1.0**, `gemini-3-flash-preview` plus `gpt-6.1-terra`, 2026-08-05. Where I cite internals, they come from the released module sources.
 
 One caveat upfront so it frames everything: Genkit's agents API sits behind `genkit.WithExperimental()` and can change between minor releases, while ADK's agent stack is GA. That is a real ADK advantage. Everything else in this article is about what you can build.
 
@@ -65,7 +65,7 @@ orchestrator := genkitx.DefineAgent(g, "orchestrator",
         ai.WithSystem("You coordinate a team. First delegate research to the researcher, then delegate a short draft to the writer. Finally reply with a one-sentence status."),
         ai.WithUse(
             &middleware.Fallback{Models: []ai.ModelRef{
-                ai.NewModelRef("openai/gpt-5-mini", nil),      // req 3: cross-vendor healing
+                ai.NewModelRef("openai/gpt-6.1-terra", nil),      // req 3: cross-vendor healing
             }},
             &middlewarex.Agents{                                // req 1: the team
                 Agents:           []aix.AgentRef{researcher.Ref(), writer.Ref()},
@@ -127,7 +127,7 @@ text, err := genkit.GenerateText(ctx, g,
     ai.WithUse(
         &middleware.Retry{MaxRetries: 1},
         &middleware.Fallback{Models: []ai.ModelRef{
-            ai.NewModelRef("openai/gpt-5-mini", nil),
+            ai.NewModelRef("openai/gpt-6.1-terra", nil),
         }},
     ),
 )

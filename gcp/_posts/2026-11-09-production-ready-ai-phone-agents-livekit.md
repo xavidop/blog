@@ -106,16 +106,21 @@ session = AgentSession(
 Self-hosted, the same session takes provider plugins and your own keys, and nothing else changes. The receptionist picks one with a `MODEL_PROVIDER` variable, and the calls in this guide ran on the plugin version:
 
 ```python
-from livekit.plugins import openai, silero
+from livekit.plugins import google, openai, silero
 
 session = AgentSession(
-    stt=openai.STT(model="gpt-4o-mini-transcribe", use_realtime=True),  # streaming transcripts
-    llm=openai.LLM(model="gpt-4.1-mini"),
-    tts=openai.TTS(model="gpt-4o-mini-tts", voice="coral"),
+    stt=openai.STT(model="gpt-live-transcribe"),  # streaming transcripts over the Realtime API
+    llm=openai.LLM(model="gpt-6-luna"),
+    tts=google.beta.GeminiTTS(model="gemini-3.8-flash-tts", voice_name="Kore"),  # reads GOOGLE_API_KEY
     vad=silero.VAD.load(),
     turn_handling=TurnHandlingOptions(turn_detection="vad", endpointing={"min_delay": 0.5, "max_delay": 3.0}),
 )
 ```
+
+Good to know:
+
+- OpenAI shuts down all its text-to-speech models (`gpt-4o-mini-tts`, `tts-1` and `tts-1-hd`) on January 6, 2027, and moves speech output to its realtime models. That is why the self-hosted voice comes from Gemini TTS.
+- `gpt-live-transcribe` only works over the Realtime API, and the plugin commits each utterance with a Silero VAD.
 
 ## Step 3: Connect your AI agent to the telephone network
 
@@ -437,9 +442,9 @@ After a test call, the session report from `ctx.make_session_report()` answers m
   "close_reason": "CR_USER_INITIATED",
   "errors": { "llm": 0, "stt": 0, "tts": 0, "realtime": 0, "interruption": 0 },
   "usage": [
-    { "model": "gpt-4.1-mini", "input_tokens": 3193, "output_tokens": 73 },
-    { "model": "gpt-4o-mini-tts", "input_tokens": 69, "output_tokens": 561, "audio_duration": 21.77 },
-    { "model": "gpt-4o-mini-transcribe", "input_tokens": 90, "output_tokens": 30, "audio_duration": 8.94 }
+    { "model": "gpt-6-luna", "input_tokens": 3193, "output_tokens": 73 },
+    { "model": "gemini-3.8-flash-tts", "input_tokens": 69, "output_tokens": 561, "audio_duration": 21.77 },
+    { "model": "gpt-live-transcribe", "input_tokens": 90, "output_tokens": 30, "audio_duration": 8.94 }
   ]
 }
 ```
@@ -462,7 +467,7 @@ def called(result, name: str) -> bool:
 
 @pytest.mark.asyncio
 async def test_billing_gets_a_warm_transfer(clinic_backend):  # fixture: the mock clinic API
-    async with openai.LLM(model="gpt-4.1-mini") as judge, AgentSession(llm=judge) as session:
+    async with openai.LLM(model="gpt-6-luna") as judge, AgentSession(llm=judge) as session:
         await session.start(Receptionist(customer=MARIA))
         first = await session.run(user_input="I was charged twice on my last bill. Can I talk to someone?")
         second = await session.run(user_input="Yes please, transfer me.")
@@ -560,4 +565,4 @@ Keep those parts modular, with narrow interfaces between them. Then you can test
 - [tamesu](https://xavidop.github.io/tamesu/docs/): the [SIP target](https://xavidop.github.io/tamesu/docs/targets/sip/) and [SIP setup](https://xavidop.github.io/tamesu/docs/sip-setup/)
 - [Voiceflow phone numbers](https://docs.voiceflow.com/documentation/deploy/phone/connect-a-phone-number) and the [LiveKit Twilio Connector](https://docs.livekit.io/telephony/connectors/twilio/)
 
-Versions used: LiveKit Agents 1.8.10 on Python 3.12, LiveKit CLI 2.19.3, a self-hosted livekit-server 1.13.11 and LiveKit SIP service 1.10 with Asterisk as the carrier, tamesu 1.20.1, and GPT-4.1 mini for the agent and the judges.
+Versions used: LiveKit Agents 1.8.10 on Python 3.12, LiveKit CLI 2.19.3, a self-hosted livekit-server 1.13.11 and LiveKit SIP service 1.10 with Asterisk as the carrier, tamesu 1.20.1, GPT-6 Luna for the agent and the judges, GPT-Live Transcribe for speech-to-text, and Gemini 3.8 Flash TTS for the voice.

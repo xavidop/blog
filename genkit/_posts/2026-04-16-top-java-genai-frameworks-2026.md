@@ -194,7 +194,7 @@ Spring AI's killer feature is **Spring Boot integration depth**. There is no fra
 ```java
 // application.properties
 // spring.ai.openai.api-key=${OPENAI_API_KEY}
-// spring.ai.openai.chat.options.model=gpt-4o
+// spring.ai.openai.chat.options.model=gpt-6-luna
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.web.bind.annotation.*;

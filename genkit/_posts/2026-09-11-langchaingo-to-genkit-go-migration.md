@@ -491,7 +491,7 @@ out, _, err := genkit.GenerateData[Triage](ctx, g,
     ai.WithPrompt("Triage this ticket and act on it: %s", ticket),
     ai.WithUse(
         &middleware.Retry{MaxRetries: 2},
-        &middleware.Fallback{Models: []ai.ModelRef{openai.ModelRef("gpt-5-mini", nil)}},
+        &middleware.Fallback{Models: []ai.ModelRef{openai.ModelRef("gpt-6.1-terra", nil)}},
     ),
 )
 ```
@@ -507,7 +507,7 @@ g := genkit.Init(ctx, genkit.WithPlugins(
 Point the primary at a dead model and the request heals onto the other vendor on its own:
 
 ```
-WARN model call failed, falling back model=openai/gpt-5-mini error="Error 404 ... NOT_FOUND"
+WARN model call failed, falling back model=openai/gpt-6.1-terra error="Error 404 ... NOT_FOUND"
 {Category:billing Severity:2 PolicyQuote:Duplicate charges must be refunded in full within 5
 business days, no manager approval required. Action:Issued full refund of $25.50 (2550 cents)
 for the duplicate charge on order A-1029.}
