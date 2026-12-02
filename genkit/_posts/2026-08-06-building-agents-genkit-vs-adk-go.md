@@ -65,7 +65,8 @@ orchestrator := genkitx.DefineAgent(g, "orchestrator",
         ai.WithSystem("You coordinate a team. First delegate research to the researcher, then delegate a short draft to the writer. Finally reply with a one-sentence status."),
         ai.WithUse(
             &middleware.Fallback{Models: []ai.ModelRef{
-                ai.NewModelRef("openai/gpt-6.1-terra", nil),      // req 3: cross-vendor healing
+                // req 3: cross-vendor healing. GPT-6 models take tools on Chat Completions only with reasoning off.
+                ai.NewModelRef("openai/gpt-6.1-terra", map[string]any{"reasoning_effort": "none"}),
             }},
             &middlewarex.Agents{                                // req 1: the team
                 Agents:           []aix.AgentRef{researcher.Ref(), writer.Ref()},

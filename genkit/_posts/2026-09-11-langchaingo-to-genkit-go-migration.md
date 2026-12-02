@@ -491,7 +491,10 @@ out, _, err := genkit.GenerateData[Triage](ctx, g,
     ai.WithPrompt("Triage this ticket and act on it: %s", ticket),
     ai.WithUse(
         &middleware.Retry{MaxRetries: 2},
-        &middleware.Fallback{Models: []ai.ModelRef{openai.ModelRef("gpt-6.1-terra", nil)}},
+        &middleware.Fallback{Models: []ai.ModelRef{
+            // GPT-6 models take tools on Chat Completions only with reasoning off.
+            ai.NewModelRef("openai/gpt-6.1-terra", map[string]any{"reasoning_effort": "none"}),
+        }},
     ),
 )
 ```

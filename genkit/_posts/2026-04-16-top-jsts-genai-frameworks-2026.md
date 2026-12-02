@@ -406,7 +406,8 @@ function getWeather(city: string): string {
   return `It's always sunny in ${city}!`;
 }
 
-const model = new ChatOpenAI({ model: 'gpt-6-luna', temperature: 0 });
+// GPT-6 models take tools on Chat Completions only with reasoning off
+const model = new ChatOpenAI({ model: 'gpt-6-luna', temperature: 0, reasoning: { effort: 'none' } });
 
 const agent = createAgent({
   model,

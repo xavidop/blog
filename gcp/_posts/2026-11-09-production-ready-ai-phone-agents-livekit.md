@@ -107,10 +107,11 @@ Self-hosted, the same session takes provider plugins and your own keys, and noth
 
 ```python
 from livekit.plugins import google, openai, silero
+from openai.types import Reasoning
 
 session = AgentSession(
     stt=openai.STT(model="gpt-live-transcribe"),  # streaming transcripts over the Realtime API
-    llm=openai.LLM(model="gpt-6-luna"),
+    llm=openai.responses.LLM(model="gpt-6-luna", reasoning=Reasoning(effort="low")),  # tools + reasoning: Responses API
     tts=google.beta.GeminiTTS(model="gemini-3.8-flash-tts", voice_name="Kore"),  # reads GOOGLE_API_KEY
     vad=silero.VAD.load(),
     turn_handling=TurnHandlingOptions(turn_detection="vad", endpointing={"min_delay": 0.5, "max_delay": 3.0}),
@@ -121,6 +122,7 @@ Good to know:
 
 - OpenAI shuts down all its text-to-speech models (`gpt-4o-mini-tts`, `tts-1` and `tts-1-hd`) on January 6, 2027, and moves speech output to its realtime models. That is why the self-hosted voice comes from Gemini TTS.
 - `gpt-live-transcribe` only works over the Realtime API, and the plugin commits each utterance with a Silero VAD.
+- The LLM goes through the Responses API on purpose. On Chat Completions (`openai.LLM`), `gpt-6-luna` rejects every request that carries tools unless you pass `reasoning_effort="none"`, and the plugin doesn't set it for you. With reasoning off, the tools work, but in my tests the receptionist booked before the caller said yes in 12 of 20 runs. `openai.responses.LLM` with low effort asked for a yes in all 15 of its runs, and its first token arrived just as fast (0.6 seconds median).
 
 ## Step 3: Connect your AI agent to the telephone network
 
@@ -467,7 +469,8 @@ def called(result, name: str) -> bool:
 
 @pytest.mark.asyncio
 async def test_billing_gets_a_warm_transfer(clinic_backend):  # fixture: the mock clinic API
-    async with openai.LLM(model="gpt-6-luna") as judge, AgentSession(llm=judge) as session:
+    llm = openai.responses.LLM(model="gpt-6-luna", reasoning=Reasoning(effort="low"))  # judge() calls a tool too
+    async with llm as judge, AgentSession(llm=judge) as session:
         await session.start(Receptionist(customer=MARIA))
         first = await session.run(user_input="I was charged twice on my last bill. Can I talk to someone?")
         second = await session.run(user_input="Yes please, transfer me.")
@@ -565,4 +568,4 @@ Keep those parts modular, with narrow interfaces between them. Then you can test
 - [tamesu](https://xavidop.github.io/tamesu/docs/): the [SIP target](https://xavidop.github.io/tamesu/docs/targets/sip/) and [SIP setup](https://xavidop.github.io/tamesu/docs/sip-setup/)
 - [Voiceflow phone numbers](https://docs.voiceflow.com/documentation/deploy/phone/connect-a-phone-number) and the [LiveKit Twilio Connector](https://docs.livekit.io/telephony/connectors/twilio/)
 
-Versions used: LiveKit Agents 1.8.10 on Python 3.12, LiveKit CLI 2.19.3, a self-hosted livekit-server 1.13.11 and LiveKit SIP service 1.10 with Asterisk as the carrier, tamesu 1.20.1, GPT-6 Luna for the agent and the judges, GPT-Live Transcribe for speech-to-text, and Gemini 3.8 Flash TTS for the voice.
+Versions used: LiveKit Agents 1.8.10 on Python 3.12, LiveKit CLI 2.19.3, a self-hosted livekit-server 1.13.11 and LiveKit SIP service 1.10 with Asterisk as the carrier, tamesu 1.20.1, GPT-6 Luna on the Responses API with low reasoning effort for the agent and the judges, GPT-Live Transcribe for speech-to-text, and Gemini 3.8 Flash TTS for the voice.
